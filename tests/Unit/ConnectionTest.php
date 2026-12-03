@@ -412,6 +412,48 @@ class ConnectionTest extends TestCase
         }
     }
 
+    public function test_operation_is_not_run_when_the_initial_starttls_upgrade_fails()
+    {
+        $ldap = (new LdapFake)->expect(
+            LdapFake::operation('startTLS')->once()->andThrow("Can't contact LDAP server")
+        );
+
+        $conn = new Connection(['use_starttls' => true], $ldap);
+
+        $this->expectException(LdapRecordException::class);
+        $this->expectExceptionMessage("Can't contact LDAP server");
+
+        $conn->run(function () {
+            $this->fail('The operation ran after StartTLS failed.');
+        });
+    }
+
+    public function test_operation_runs_on_a_fallback_host_after_starttls_and_bind_succeed()
+    {
+        $ldap = (new LdapFake)->expect([
+            LdapFake::operation('startTLS')->once()->andThrow("Can't contact LDAP server"),
+            LdapFake::operation('startTLS')->once()->andReturnTrue(),
+            LdapFake::operation('bind')->once()->with('user', 'secret')->andReturnResponse(),
+        ]);
+
+        $conn = new Connection([
+            'hosts' => ['primary', 'fallback'],
+            'use_starttls' => true,
+            'username' => 'user',
+            'password' => 'secret',
+        ], $ldap);
+
+        $host = $conn->run(function ($ldap) {
+            $this->assertTrue($ldap->isSecure());
+            $this->assertTrue($ldap->isBound());
+
+            return $ldap->getHost();
+        });
+
+        $this->assertSame('ldap://fallback:389', $host);
+        $ldap->assertMinimumExpectationCounts();
+    }
+
     public function test_ran_ldap_operations_are_retried_when_connection_is_lost()
     {
         $ldap = (new LdapFake)

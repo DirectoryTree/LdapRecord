@@ -63,11 +63,6 @@ class Connection
     protected Closure $authGuardResolver;
 
     /**
-     * Whether the connection is retrying the initial connection attempt.
-     */
-    protected bool $retryingInitialConnection = false;
-
-    /**
      * Constructor.
      *
      * @throws ConfigurationException
@@ -219,16 +214,16 @@ class Connection
                 : $this->auth()->bind($username, $password);
 
             $this->dispatch(new Events\Connected($this));
-
-            $this->retryingInitialConnection = false;
         };
 
         try {
             $this->runOperationCallback($attempt);
         } catch (LdapRecordException $e) {
-            $this->retryingInitialConnection = true;
+            $this->retryOnNextHost($e, function () use ($attempt) {
+                $this->reinitialize();
 
-            $this->retryOnNextHost($e, $attempt);
+                $attempt();
+            });
         }
     }
 
@@ -295,21 +290,22 @@ class Connection
      */
     public function run(Closure $operation): mixed
     {
-        try {
-            // Before running the operation, we will check if the current
-            // connection is bound and connect if necessary. Otherwise,
-            // some LDAP operations will not be executed properly.
-            if (! $this->isConnected()) {
-                $this->connect();
-            }
+        if (! $this->isConnected()) {
+            $this->connect();
+        }
 
+        try {
             return $this->runOperationCallback($operation);
         } catch (LdapRecordException $e) {
             if ($exception = $this->getExceptionForCauseOfFailure($e)) {
                 throw $exception;
             }
 
-            return $this->tryAgainIfCausedByLostConnection($e, $operation);
+            return $this->tryAgainIfCausedByLostConnection($e, function () use ($operation) {
+                $this->reconnect();
+
+                return $this->runOperationCallback($operation);
+            });
         }
     }
 
@@ -430,10 +426,6 @@ class Connection
     protected function retry(Closure $operation): mixed
     {
         try {
-            $this->retryingInitialConnection
-                ? $this->reinitialize()
-                : $this->reconnect();
-
             return $this->runOperationCallback($operation);
         } catch (LdapRecordException $e) {
             return $this->retryOnNextHost($e, $operation);

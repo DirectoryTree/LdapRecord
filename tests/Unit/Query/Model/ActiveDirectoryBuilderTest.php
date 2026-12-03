@@ -44,6 +44,22 @@ class ActiveDirectoryBuilderTest extends TestCase
         );
     }
 
+    public function test_where_member_of_substitutes_base_dn_inside_a_global_scope()
+    {
+        $b = $this->newBuilder();
+        $b->setBaseDn('dc=org,dc=acme');
+
+        $calls = 0;
+
+        $b->withGlobalScope('accounting', function ($query) use (&$calls) {
+            $this->assertSame(1, ++$calls, 'The accounting scope should run once.');
+
+            $query->whereMemberOf('cn=Accounting,{base}');
+        });
+
+        $this->assertSame('(memberof=cn=Accounting,dc=org,dc=acme)', $b->getUnescapedQuery());
+    }
+
     public function test_where_member_of_nested()
     {
         $b = $this->newBuilder();

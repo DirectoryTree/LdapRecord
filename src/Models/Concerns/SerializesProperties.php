@@ -87,6 +87,15 @@ trait SerializesProperties
      */
     public function __unserialize(array $values): void
     {
+        // The constructor does not run on restoration. Resolve method casts
+        // before decoding current and original attribute snapshots.
+        if (isset($values["\0*\0casts"])) {
+            $this->casts = $values["\0*\0casts"];
+            unset($values["\0*\0casts"]);
+        }
+
+        $this->initializeCasts();
+
         $properties = (new ReflectionClass($this))->getProperties();
 
         $class = get_class($this);

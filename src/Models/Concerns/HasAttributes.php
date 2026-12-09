@@ -8,6 +8,7 @@ use Exception;
 use LdapRecord\LdapRecordException;
 use LdapRecord\Models\Attributes\MbString;
 use LdapRecord\Models\Attributes\Timestamp;
+use LdapRecord\Models\Casts\CastsAttributes;
 use LdapRecord\Models\DetectsResetIntegers;
 use LdapRecord\Support\Arr;
 use RuntimeException;
@@ -184,7 +185,9 @@ trait HasAttributes
     protected function encodeAttributes($attributes): array
     {
         array_walk_recursive($attributes, function (&$value) {
-            $value = $this->encodeValue($value);
+            if (is_string($value)) {
+                $value = $this->encodeValue($value);
+            }
         });
 
         return $attributes;
@@ -196,7 +199,9 @@ trait HasAttributes
     public function decodeAttributes(array $attributes): array
     {
         array_walk_recursive($attributes, function (&$value) {
-            $value = $this->decodeValue($value);
+            if (is_string($value)) {
+                $value = $this->decodeValue($value);
+            }
         });
 
         return $attributes;
@@ -310,6 +315,10 @@ trait HasAttributes
             return $this->getMutatedAttributeValue($key, $value);
         }
 
+        if ($cast = $this->resolveClassCast($key)) {
+            return $cast->get($this, $key, $value, $this->attributes);
+        }
+
         if ($this->isDateAttribute($key) && ! is_null($value)) {
             return $this->asDateTime(Arr::first($value), $this->getDates()[$key]);
         }
@@ -399,11 +408,51 @@ trait HasAttributes
     }
 
     /**
+     * Merge property and method casts before filling the model.
+     */
+    protected function initializeCasts(): void
+    {
+        $this->casts = array_merge(
+            array_change_key_case($this->casts),
+            array_change_key_case($this->casts()),
+        );
+    }
+
+    /**
      * Get the attributes that should be cast to their native types.
      */
     protected function getCasts(): array
     {
-        return array_change_key_case($this->casts);
+        return $this->casts;
+    }
+
+    /**
+     * Define additional casts or override casts declared on the property.
+     */
+    protected function casts(): array
+    {
+        return [];
+    }
+
+    /**
+     * Resolve the custom caster for an attribute.
+     */
+    protected function resolveClassCast(string $key): ?CastsAttributes
+    {
+        $cast = $this->getCasts()[$key] ?? null;
+
+        return $cast && is_subclass_of($cast, CastsAttributes::class) ? new $cast : null;
+    }
+
+    /**
+     * Normalize the caster's result into LDAP attribute arrays.
+     */
+    protected function classCastValues(CastsAttributes $cast, string $key, mixed $value, array $attributes): array
+    {
+        $result = $cast->set($this, $key, $value, $attributes);
+        $values = is_array($result) ? $result : [$key => $result];
+
+        return array_map(Arr::wrap(...), array_change_key_case($values));
     }
 
     /**
@@ -419,15 +468,21 @@ trait HasAttributes
      */
     protected function getCastType(string $key): string
     {
-        if ($this->isDecimalCast($this->getCasts()[$key])) {
+        $cast = $this->getCasts()[$key];
+
+        if (is_subclass_of($cast, CastsAttributes::class)) {
+            return $cast;
+        }
+
+        if ($this->isDecimalCast($cast)) {
             return 'decimal';
         }
 
-        if ($this->isDateTimeCast($this->getCasts()[$key])) {
+        if ($this->isDateTimeCast($cast)) {
             return 'datetime';
         }
 
-        return trim(strtolower($this->getCasts()[$key]));
+        return trim(strtolower($cast));
     }
 
     /**
@@ -447,11 +502,11 @@ trait HasAttributes
     }
 
     /**
-     * Determine if the given attribute must be casted.
+     * Determine if the attribute has a cast.
      */
     protected function isCastedAttribute(string $key): bool
     {
-        return array_key_exists($key, array_change_key_case($this->casts));
+        return $this->hasCast($key);
     }
 
     /**
@@ -700,6 +755,12 @@ trait HasAttributes
             return $this->setMutatedAttributeValue($key, $value);
         }
 
+        if ($cast = $this->resolveClassCast($key)) {
+            $this->attributes = array_replace($this->attributes, $this->classCastValues($cast, $key, $value, $this->attributes));
+
+            return $this;
+        }
+
         if (
             $value &&
             $this->isDateAttribute($key) &&
@@ -710,7 +771,7 @@ trait HasAttributes
 
         if ($this->isJsonCastable($key) && ! is_null($value)) {
             $value = $this->castAttributeAsJson($key, $value);
-        } elseif ($this->hasCast($key) && ! is_null($value)) {
+        } elseif ($this->isCastedAttribute($key) && ! is_null($value)) {
             $value = $this->castAttributeAsPrimitive($key, $value);
         }
 

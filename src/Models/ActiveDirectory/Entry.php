@@ -18,6 +18,9 @@ class Entry extends BaseEntry implements ActiveDirectory
 {
     use HasSecurityDescriptor;
 
+    /** {@inheritdoc} */
+    protected static array $base64Attributes = ['ntsecuritydescriptor'];
+
     /**
      * The default attributes that should be mutated to dates.
      */
@@ -146,10 +149,6 @@ class Entry extends BaseEntry implements ActiveDirectory
     {
         $attributes = parent::convertAttributesForJson($attributes);
 
-        if (isset($attributes['ntsecuritydescriptor'])) {
-            $attributes['ntsecuritydescriptor'] = array_map(base64_encode(...), $attributes['ntsecuritydescriptor']);
-        }
-
         // If the model has a SID set, we need to convert it to its
         // string format, due to it being in binary. Otherwise,
         // we will receive a JSON serialization exception.
@@ -168,10 +167,6 @@ class Entry extends BaseEntry implements ActiveDirectory
     protected function convertAttributesFromJson(array $attributes = []): array
     {
         $attributes = parent::convertAttributesFromJson($attributes);
-
-        if (isset($attributes['ntsecuritydescriptor'])) {
-            $attributes['ntsecuritydescriptor'] = array_map(base64_decode(...), $attributes['ntsecuritydescriptor']);
-        }
 
         if (isset($attributes[$this->sidKey])) {
             $attributes[$this->sidKey] = [$this->getBinarySid(

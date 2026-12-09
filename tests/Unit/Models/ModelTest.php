@@ -399,6 +399,23 @@ class ModelTest extends TestCase
         $this->assertEquals('{"foo":["bar"],"objectguid":["bf9679e7-0de6-11d0-a285-00aa003049e2"]}', json_encode($model->jsonSerialize()));
     }
 
+    public function test_configured_binary_attributes_round_trip_each_value()
+    {
+        $entry = new class extends Entry
+        {
+            protected static array $base64Attributes = ['userCertificate', 'jpegPhoto'];
+        };
+
+        $entry->userCertificate = ["\xff\x00", "\x80"];
+        $entry->cn = 'Jane';
+
+        $serialized = json_decode($entry->toJson(), true);
+
+        $this->assertSame(['usercertificate' => ['/wA=', 'gA=='], 'cn' => ['Jane']], $serialized);
+        $this->assertSame($entry->getAttributes(), $entry->arrayToAttributes($serialized));
+        $this->assertSame(['cn' => ['Jane']], $entry->makeHidden('usercertificate')->toArray());
+    }
+
     public function test_serialization_properly_converts_dates()
     {
         $date = Carbon::now();

@@ -85,37 +85,6 @@ trait SerializesProperties
     }
 
     /**
-     * Restore the model after serialization.
-     */
-    public function __unserialize(array $values): void
-    {
-        $properties = (new ReflectionClass($this))->getProperties();
-        $class = get_class($this);
-
-        foreach ($properties as $property) {
-            if ($property->isStatic()) {
-                continue;
-            }
-
-            $name = $property->getName();
-
-            if ($property->isPrivate()) {
-                $name = "\0{$class}\0{$name}";
-            } elseif ($property->isProtected()) {
-                $name = "\0*\0{$name}";
-            }
-
-            if (! array_key_exists($name, $values)) {
-                continue;
-            }
-
-            $property->setValue($this, $values[$name]);
-        }
-
-        $this->__wakeup();
-    }
-
-    /**
      * Get the property value for the given property.
      */
     protected function getPropertyValue(ReflectionProperty $property): mixed

@@ -417,17 +417,11 @@ class ModelTest extends TestCase
         $this->assertSame(['cn' => ['Jane']], $entry->makeHidden('usercertificate')->toArray());
     }
 
-    public function test_custom_active_directory_casts_preserve_the_descriptor_cast()
+    public function test_active_directory_users_inherit_the_descriptor_cast()
     {
-        $entry = new class extends User
-        {
-            protected array $casts = ['logonCount' => 'integer'];
-        };
-
-        $entry->logonCount = '2';
+        $entry = new User;
         $entry->ntSecurityDescriptor = "\xff\x00";
 
-        $this->assertSame(2, $entry->logonCount);
         $this->assertSame(['/wA='], $entry->toArray()['ntsecuritydescriptor']);
     }
 

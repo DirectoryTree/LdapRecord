@@ -33,8 +33,10 @@ trait SerializesProperties
      */
     public function __wakeup(): void
     {
+        $this->initializeCasts();
+
         foreach ((new ReflectionClass($this))->getProperties() as $property) {
-            if ($property->isStatic()) {
+            if ($property->isStatic() || ! $property->isInitialized($this) || $property->isReadOnly()) {
                 continue;
             }
 
@@ -80,39 +82,6 @@ trait SerializesProperties
         }
 
         return $values;
-    }
-
-    /**
-     * Restore the model after serialization.
-     */
-    public function __unserialize(array $values): void
-    {
-        $properties = (new ReflectionClass($this))->getProperties();
-
-        $class = get_class($this);
-
-        foreach ($properties as $property) {
-            if ($property->isStatic()) {
-                continue;
-            }
-
-            $name = $property->getName();
-
-            if ($property->isPrivate()) {
-                $name = "\0{$class}\0{$name}";
-            } elseif ($property->isProtected()) {
-                $name = "\0*\0{$name}";
-            }
-
-            if (! array_key_exists($name, $values)) {
-                continue;
-            }
-
-            $property->setValue(
-                $this,
-                $this->getUnserializedPropertyValue($property->getName(), $values[$name])
-            );
-        }
     }
 
     /**

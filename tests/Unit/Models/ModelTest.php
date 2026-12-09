@@ -399,11 +399,11 @@ class ModelTest extends TestCase
         $this->assertEquals('{"foo":["bar"],"objectguid":["bf9679e7-0de6-11d0-a285-00aa003049e2"]}', json_encode($model->jsonSerialize()));
     }
 
-    public function test_configured_binary_attributes_round_trip_each_value()
+    public function test_base64_cast_round_trips_each_binary_value()
     {
         $entry = new class extends Entry
         {
-            protected static array $base64Attributes = ['userCertificate', 'jpegPhoto'];
+            protected array $casts = ['userCertificate' => 'base64', 'jpegPhoto' => 'base64'];
         };
 
         $entry->userCertificate = ["\xff\x00", "\x80"];
@@ -411,9 +411,24 @@ class ModelTest extends TestCase
 
         $serialized = json_decode($entry->toJson(), true);
 
+        $this->assertSame(["\xff\x00", "\x80"], $entry->userCertificate);
         $this->assertSame(['usercertificate' => ['/wA=', 'gA=='], 'cn' => ['Jane']], $serialized);
         $this->assertSame($entry->getAttributes(), $entry->arrayToAttributes($serialized));
         $this->assertSame(['cn' => ['Jane']], $entry->makeHidden('usercertificate')->toArray());
+    }
+
+    public function test_custom_active_directory_casts_preserve_the_descriptor_cast()
+    {
+        $entry = new class extends User
+        {
+            protected array $casts = ['logonCount' => 'integer'];
+        };
+
+        $entry->logonCount = '2';
+        $entry->ntSecurityDescriptor = "\xff\x00";
+
+        $this->assertSame(2, $entry->logonCount);
+        $this->assertSame(['/wA='], $entry->toArray()['ntsecuritydescriptor']);
     }
 
     public function test_serialization_properly_converts_dates()

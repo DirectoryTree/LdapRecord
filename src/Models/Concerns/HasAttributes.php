@@ -447,11 +447,11 @@ trait HasAttributes
     }
 
     /**
-     * Determine if the given attribute must be casted.
+     * Determine if the attribute needs a cast outside of serialization.
      */
     protected function isCastedAttribute(string $key): bool
     {
-        return array_key_exists($key, array_change_key_case($this->casts));
+        return $this->hasCast($key) && $this->getCastType($key) !== 'base64';
     }
 
     /**
@@ -710,7 +710,7 @@ trait HasAttributes
 
         if ($this->isJsonCastable($key) && ! is_null($value)) {
             $value = $this->castAttributeAsJson($key, $value);
-        } elseif ($this->hasCast($key) && ! is_null($value)) {
+        } elseif ($this->isCastedAttribute($key) && ! is_null($value)) {
             $value = $this->castAttributeAsPrimitive($key, $value);
         }
 

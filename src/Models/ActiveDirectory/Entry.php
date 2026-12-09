@@ -18,9 +18,6 @@ class Entry extends BaseEntry implements ActiveDirectory
 {
     use HasSecurityDescriptor;
 
-    /** {@inheritdoc} */
-    protected static array $base64Attributes = ['ntsecuritydescriptor'];
-
     /**
      * The default attributes that should be mutated to dates.
      */
@@ -34,6 +31,14 @@ class Entry extends BaseEntry implements ActiveDirectory
      * The attribute key that contains the Object SID.
      */
     protected string $sidKey = 'objectsid';
+
+    /**
+     * Include the default security descriptor cast alongside the model's casts.
+     */
+    protected function getCasts(): array
+    {
+        return parent::getCasts() + ['ntsecuritydescriptor' => 'base64'];
+    }
 
     /**
      * {@inheritdoc}

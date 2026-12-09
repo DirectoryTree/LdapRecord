@@ -78,11 +78,6 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
     protected string $guidKey = 'objectguid';
 
     /**
-     * Binary attributes to serialize as arrays of base64 strings.
-     */
-    protected static array $base64Attributes = [];
-
-    /**
      * The array of the model's modifications.
      */
     protected array $modifications = [];
@@ -564,10 +559,8 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
      */
     protected function mapBase64Attributes(array $attributes, callable $convert): array
     {
-        foreach (static::$base64Attributes as $attribute) {
-            $key = $this->normalizeAttributeKey($attribute);
-
-            if (isset($attributes[$key])) {
+        foreach (array_keys($this->getCasts()) as $key) {
+            if (isset($attributes[$key]) && $this->getCastType($key) === 'base64') {
                 $attributes[$key] = array_map($convert, $attributes[$key]);
             }
         }

@@ -428,6 +428,8 @@ trait HasAttributes
 
     /**
      * Define additional casts or override casts declared on the property.
+     *
+     * @return array<string, string>
      */
     protected function casts(): array
     {
@@ -446,6 +448,8 @@ trait HasAttributes
 
     /**
      * Normalize the caster's result into LDAP attribute arrays.
+     *
+     * @return array<string, array>
      */
     protected function classCastValues(CastsAttributes $cast, string $key, mixed $value, array $attributes): array
     {

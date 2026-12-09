@@ -16,6 +16,7 @@ class ModelAttributeCastTest extends TestCase
     {
         $model = new class extends ModelCastStub
         {
+            /** {@inheritdoc} */
             protected function casts(): array
             {
                 return ['INTATTRIBUTE' => 'string', 'sequence' => SequenceCastStub::class];
@@ -302,8 +303,10 @@ class ModelCastStub extends Model
 
 class ModelWithClassCastStub extends Model
 {
+    /** The number of times the model resolved its cast declarations. */
     public int $castInitializations = 0;
 
+    /** {@inheritdoc} */
     protected function casts(): array
     {
         $this->castInitializations++;
@@ -314,11 +317,13 @@ class ModelWithClassCastStub extends Model
 
 class SequenceCastStub implements CastsAttributes
 {
+    /** {@inheritdoc} */
     public function get(Model $model, string $key, mixed $value, array $attributes): ?int
     {
         return isset($value[0]) ? (int) substr($value[0], 2) : null;
     }
 
+    /** {@inheritdoc} */
     public function set(Model $model, string $key, mixed $value, array $attributes): string
     {
         return 'n:'.$value;
@@ -327,11 +332,13 @@ class SequenceCastStub implements CastsAttributes
 
 class SerializableSequenceCastStub extends SequenceCastStub implements SerializesAttributes
 {
+    /** {@inheritdoc} */
     public function serialize(Model $model, string $key, mixed $value, array $attributes): array
     {
         return ['number' => $value];
     }
 
+    /** {@inheritdoc} */
     public function deserialize(Model $model, string $key, mixed $value, array $attributes): string
     {
         return 'n:'.$value['number'];

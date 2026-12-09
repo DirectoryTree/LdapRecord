@@ -33,6 +33,8 @@ trait SerializesProperties
      */
     public function __wakeup(): void
     {
+        $this->initializeCasts();
+
         foreach ((new ReflectionClass($this))->getProperties() as $property) {
             if ($property->isStatic()) {
                 continue;
@@ -87,18 +89,9 @@ trait SerializesProperties
      */
     public function __unserialize(array $values): void
     {
-        // The constructor does not run on restoration. Resolve method casts
-        // before decoding current and original attribute snapshots.
-        if (isset($values["\0*\0casts"])) {
-            $this->casts = $values["\0*\0casts"];
-            unset($values["\0*\0casts"]);
-        }
-
-        $this->initializeCasts();
-
         $properties = (new ReflectionClass($this))->getProperties();
-
         $class = get_class($this);
+        $snapshots = [];
 
         foreach ($properties as $property) {
             if ($property->isStatic()) {
@@ -117,10 +110,24 @@ trait SerializesProperties
                 continue;
             }
 
+            // A cast may depend on another property of the restored model.
+            if (in_array($property->getName(), ['attributes', 'original'], true)) {
+                $property->setValue($this, $values[$name]);
+                $snapshots[] = $property->getName();
+
+                continue;
+            }
+
             $property->setValue(
                 $this,
                 $this->getUnserializedPropertyValue($property->getName(), $values[$name])
             );
+        }
+
+        $this->initializeCasts();
+
+        foreach ($snapshots as $name) {
+            $this->{$name} = $this->getUnserializedPropertyValue($name, $this->{$name});
         }
     }
 

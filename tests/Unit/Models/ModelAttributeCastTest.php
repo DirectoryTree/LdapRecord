@@ -111,6 +111,20 @@ class ModelAttributeCastTest extends TestCase
         $this->assertNull($model->boolAttribute);
     }
 
+    public function test_method_casts_can_depend_on_restored_model_properties()
+    {
+        $model = new ModelWithInstanceCastStub(SerializableSequenceCastStub::class);
+        $model->setRawAttributes(['sequence' => ['n:2']]);
+        $model->sequence = 3;
+
+        $restored = unserialize(serialize($model));
+
+        $this->assertSame(['n:2'], $restored->getRawOriginal('sequence'));
+        $this->assertSame(['n:3'], $restored->getRawAttribute('sequence'));
+        $this->assertSame(3, $restored->sequence);
+        $this->assertTrue($restored->isDirty('sequence'));
+    }
+
     public function test_float_attributes_are_casted()
     {
         $model = (new ModelCastStub)->setRawAttributes(['floatAttribute' => ['12345.6789']]);
@@ -312,6 +326,24 @@ class ModelWithClassCastStub extends Model
         $this->castInitializations++;
 
         return ['sequence' => SequenceCastStub::class];
+    }
+}
+
+class ModelWithInstanceCastStub extends Model
+{
+    /**
+     * Create a model whose cast depends on instance configuration.
+     */
+    public function __construct(
+        protected string $sequenceCast,
+    ) {
+        parent::__construct();
+    }
+
+    /** {@inheritdoc} */
+    protected function casts(): array
+    {
+        return ['sequence' => $this->sequenceCast];
     }
 }
 

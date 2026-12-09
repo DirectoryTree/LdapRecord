@@ -119,6 +119,7 @@ class ModelAttributeCastTest extends TestCase
 
         $restored = unserialize(serialize($model));
 
+        $this->assertFalse(isset($restored->label));
         $this->assertSame(['n:2'], $restored->getRawOriginal('sequence'));
         $this->assertSame(['n:3'], $restored->getRawAttribute('sequence'));
         $this->assertSame(3, $restored->sequence);
@@ -331,11 +332,14 @@ class ModelWithClassCastStub extends Model
 
 class ModelWithInstanceCastStub extends Model
 {
+    /** An optional property omitted from serialization until initialized. */
+    public string $label;
+
     /**
      * Create a model whose cast depends on instance configuration.
      */
     public function __construct(
-        protected string $sequenceCast,
+        protected readonly string $sequenceCast,
     ) {
         parent::__construct();
     }

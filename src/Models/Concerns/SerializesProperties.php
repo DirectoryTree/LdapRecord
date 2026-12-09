@@ -36,7 +36,7 @@ trait SerializesProperties
         $this->initializeCasts();
 
         foreach ((new ReflectionClass($this))->getProperties() as $property) {
-            if ($property->isStatic()) {
+            if ($property->isStatic() || ! $property->isInitialized($this) || $property->isReadOnly()) {
                 continue;
             }
 
@@ -91,7 +91,6 @@ trait SerializesProperties
     {
         $properties = (new ReflectionClass($this))->getProperties();
         $class = get_class($this);
-        $snapshots = [];
 
         foreach ($properties as $property) {
             if ($property->isStatic()) {
@@ -110,25 +109,10 @@ trait SerializesProperties
                 continue;
             }
 
-            // A cast may depend on another property of the restored model.
-            if (in_array($property->getName(), ['attributes', 'original'], true)) {
-                $property->setValue($this, $values[$name]);
-                $snapshots[] = $property->getName();
-
-                continue;
-            }
-
-            $property->setValue(
-                $this,
-                $this->getUnserializedPropertyValue($property->getName(), $values[$name])
-            );
+            $property->setValue($this, $values[$name]);
         }
 
-        $this->initializeCasts();
-
-        foreach ($snapshots as $name) {
-            $this->{$name} = $this->getUnserializedPropertyValue($name, $this->{$name});
-        }
+        $this->__wakeup();
     }
 
     /**

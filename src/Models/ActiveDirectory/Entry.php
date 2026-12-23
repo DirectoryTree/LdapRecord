@@ -5,6 +5,7 @@ namespace LdapRecord\Models\ActiveDirectory;
 use InvalidArgumentException;
 use LdapRecord\Connection;
 use LdapRecord\LdapRecordException;
+use LdapRecord\Models\ActiveDirectory\Concerns\HasSecurityDescriptor;
 use LdapRecord\Models\Attributes\Sid;
 use LdapRecord\Models\Entry as BaseEntry;
 use LdapRecord\Models\Events\Updated;
@@ -15,6 +16,13 @@ use LdapRecord\Support\Arr;
 /** @mixin ActiveDirectoryBuilder */
 class Entry extends BaseEntry implements ActiveDirectory
 {
+    use HasSecurityDescriptor;
+
+    /** {@inheritdoc} */
+    protected array $casts = [
+        'ntsecuritydescriptor' => 'base64',
+    ];
+
     /**
      * The default attributes that should be mutated to dates.
      */

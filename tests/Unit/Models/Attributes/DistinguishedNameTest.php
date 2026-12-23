@@ -362,4 +362,32 @@ class DistinguishedNameTest extends TestCase
             ],
         ], $dn->assoc());
     }
+
+    public function test_comparisons_ignore_differences_in_escaping_and_spacing()
+    {
+        $dn = new DistinguishedName('cn=John,ou=Sales\, West,dc=local,dc=com');
+
+        foreach ([
+            'ou=Sales\, West,dc=local,dc=com',
+            'ou=Sales\2C West,dc=local,dc=com',
+            'OU=Sales\2c West, DC=local, DC=com',
+        ] as $parent) {
+            $parent = new DistinguishedName($parent);
+
+            $this->assertTrue($dn->isChildOf($parent));
+            $this->assertTrue($dn->isDescendantOf($parent));
+            $this->assertTrue($parent->isParentOf($dn));
+            $this->assertTrue($parent->isAncestorOf($dn));
+        }
+
+        $this->assertTrue($dn->isDescendantOf(new DistinguishedName('dc=local, dc=com')));
+    }
+
+    public function test_is_descendant_of_only_matches_whole_components()
+    {
+        $dn = new DistinguishedName('cn=John,ou=Users,dc=us');
+
+        $this->assertFalse($dn->isDescendantOf(new DistinguishedName('c=us')));
+        $this->assertTrue($dn->isDescendantOf(new DistinguishedName('dc=us')));
+    }
 }

@@ -277,7 +277,7 @@ class Ldap implements LdapInterface
     {
         /** @var \LDAP\Result $result */
         $result = $this->executeFailableOperation(function () use ($dn, $password, $controls) {
-            return ldap_bind_ext($this->connection, $dn, $password ? html_entity_decode($password) : null, $controls);
+            return ldap_bind_ext($this->connection, $dn, $password, $controls);
         });
 
         $response = $this->parseResult($result);
@@ -304,7 +304,7 @@ class Ldap implements LdapInterface
             return $this->bound = ldap_sasl_bind(
                 $this->connection,
                 $dn,
-                $password ? html_entity_decode($password) : null,
+                $password,
                 $options['mech'],
                 $options['realm'],
                 $options['authc_id'],

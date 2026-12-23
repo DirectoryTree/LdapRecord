@@ -3,8 +3,8 @@
 namespace LdapRecord\Models\Attributes;
 
 use Carbon\Carbon;
-use Carbon\CarbonInterface;
 use DateTime;
+use DateTimeInterface;
 use DateTimeZone;
 use LdapRecord\LdapRecordException;
 
@@ -79,7 +79,7 @@ class Timestamp
             $value = Carbon::parse($value);
         }
         // If a date object is given, we will convert it to a carbon instance.
-        elseif ($value instanceof DateTime) {
+        elseif ($value instanceof DateTimeInterface) {
             $value = Carbon::instance($value);
         }
 
@@ -108,7 +108,7 @@ class Timestamp
     {
         $value = is_array($value) ? reset($value) : $value;
 
-        if ($value instanceof CarbonInterface || $value instanceof DateTime) {
+        if ($value instanceof DateTimeInterface) {
             return Carbon::instance($value);
         }
 
@@ -138,7 +138,7 @@ class Timestamp
     /**
      * Converts date objects to a standard LDAP timestamp.
      */
-    protected function convertDateTimeToLdapTime(DateTime $date): string
+    protected function convertDateTimeToLdapTime(DateTimeInterface $date): string
     {
         return $date->format(
             $date->getOffset() == 0
@@ -161,7 +161,7 @@ class Timestamp
     /**
      * Converts date objects to a windows timestamp.
      */
-    protected function convertDateTimeToWindows(DateTime $date): string
+    protected function convertDateTimeToWindows(DateTimeInterface $date): string
     {
         return $date->format(
             $date->getOffset() == 0
@@ -197,7 +197,7 @@ class Timestamp
     /**
      * Converts date objects to a windows integer timestamp.
      */
-    protected function convertDateTimeToWindowsInteger(DateTime $date): int
+    protected function convertDateTimeToWindowsInteger(DateTimeInterface $date): int
     {
         return ($date->getTimestamp() + 11644473600) * 10000000;
     }

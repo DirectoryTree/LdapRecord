@@ -23,6 +23,12 @@ class ActiveDirectoryBuilderTest extends TestCase
         );
     }
 
+    public function test_or_where_with_has_operators()
+    {
+        $this->assertEquals('(|(cn=\\61)(mail=*))', $this->newBuilder()->where('cn', 'a')->orWhere('mail', '*')->getQuery()->getQuery());
+        $this->assertEquals('(|(cn=\\61)(!(mail=*)))', $this->newBuilder()->where('cn', 'a')->orWhere('mail', '!*')->getQuery()->getQuery());
+    }
+
     public function test_where_member_of()
     {
         $b = $this->newBuilder();

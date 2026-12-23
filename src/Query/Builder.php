@@ -832,7 +832,10 @@ class Builder
 
         $value = $this->prepareWhereValue($attribute, $value, $raw);
 
-        $attribute = $this->escape($attribute)->forDnAndFilter()->get();
+        // Semicolons separate an attribute from its options, such as
+        // "usercertificate;binary" or "cn;lang-en". They must not
+        // be escaped, otherwise the filter would be invalid.
+        $attribute = $this->escape($attribute)->ignore(';')->forDnAndFilter()->get();
 
         $filter = Factory::make($operator, $attribute, $value);
 

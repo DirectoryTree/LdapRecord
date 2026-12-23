@@ -720,6 +720,16 @@ class BuilderTest extends TestCase
         $this->assertEquals('attr3', $selects[2]);
     }
 
+    public function test_where_does_not_escape_attribute_options()
+    {
+        $this->assertEquals('(cn;lang-en=*)', $this->newBuilder()->whereHas('cn;lang-en')->getQuery());
+
+        $this->assertEquals(
+            '(cn;lang-en\\29\\28uid\\3d\\2a=\\61)',
+            $this->newBuilder()->whereEquals('cn;lang-en)(uid=*', 'a')->getQuery()
+        );
+    }
+
     public function test_dynamic_where()
     {
         $b = $this->newBuilder();

@@ -241,4 +241,17 @@ class ActiveDirectoryBuilderTest extends TestCase
 
         $this->assertEquals('(&(foo=1)(foo=2))', $query);
     }
+
+    public function test_find_many_by_anr_uses_the_given_selects()
+    {
+        $b = $this->newBuilder();
+
+        $b->getConnection()->getLdapConnection()->shouldAllowAnyBind()->expect(
+            LdapFake::operation('search')->once()->with(
+                '', '(|(anr=\\61)(anr=\\62))', ['objectguid', 'cn', 'objectclass']
+            )->andReturn([])
+        );
+
+        $this->assertCount(0, $b->findManyByAnr(['a', 'b'], ['cn']));
+    }
 }

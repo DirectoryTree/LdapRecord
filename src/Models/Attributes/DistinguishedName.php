@@ -151,19 +151,28 @@ class DistinguishedName implements Stringable
      */
     public function components(): array
     {
-        $components = [];
+        // An RDN may contain multiple attributes that are separated by a plus sign,
+        // such as "cn=John+uid=jdoe". Plus signs that are part of a value are
+        // always escaped after exploding, so we can safely split on them.
+        return array_map(fn (string $rdn) => implode('+', array_map(
+            $this->normalizeRdn(...), explode('+', $rdn)
+        )), $this->rdns());
+    }
 
-        foreach ($this->multi() as [$attribute, $value]) {
-            // When a distinguished name is exploded, the values are automatically
-            // escaped. This cannot be opted out of. Here we will unescape
-            // the attribute value, then re-escape it to its original
-            // representation from the server using the "dn" flag.
-            $value = $this->escape(EscapedValue::unescape($value))->forDn();
+    /**
+     * Normalize the escaping of a single attribute and value pair of an RDN.
+     */
+    protected function normalizeRdn(string $rdn): string
+    {
+        [$attribute, $value] = static::explodeRdn($rdn);
 
-            $components[] = static::makeRdn([$attribute, $value]);
-        }
-
-        return $components;
+        // When a distinguished name is exploded, the values are automatically
+        // escaped. This cannot be opted out of. Here we will unescape
+        // the attribute value, then re-escape it to its original
+        // representation from the server using the "dn" flag.
+        return static::makeRdn([
+            $attribute, $this->escape(EscapedValue::unescape($value))->forDn(),
+        ]);
     }
 
     /**

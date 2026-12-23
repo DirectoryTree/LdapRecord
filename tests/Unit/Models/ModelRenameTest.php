@@ -106,6 +106,25 @@ class ModelRenameTest extends TestCase
         $this->assertFalse($model->wasRecentlyRenamed);
     }
 
+    public function test_move_with_multi_valued_rdn()
+    {
+        DirectoryFake::setup()
+            ->getLdapConnection()
+            ->expect(
+                LdapFake::operation('rename')
+                    ->with('cn=John+uid=jdoe,dc=acme,dc=org', 'cn=John+uid=jdoe', 'ou=Users,dc=acme,dc=org')
+                    ->andReturnTrue()
+            );
+
+        $model = (new Entry)->setRawAttributes([
+            'dn' => 'cn=John+uid=jdoe,dc=acme,dc=org',
+        ]);
+
+        $model->move('ou=Users,dc=acme,dc=org');
+
+        $this->assertEquals('cn=John+uid=jdoe,ou=Users,dc=acme,dc=org', $model->getDn());
+    }
+
     public function test_rename_without_existing_model()
     {
         $model = new Entry;

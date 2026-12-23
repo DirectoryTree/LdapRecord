@@ -234,6 +234,21 @@ class DistinguishedNameTest extends TestCase
         $this->assertEquals('cn=John Doe', $dn->relative());
     }
 
+    public function test_multi_valued_rdns_are_preserved()
+    {
+        $dn = new DistinguishedName('cn=Doe\, John+uid=a\+b,cn=foo+uid=bar,dc=com');
+
+        $this->assertEquals([
+            'cn=Doe\2c John+uid=a\2bb',
+            'cn=foo+uid=bar',
+            'dc=com',
+        ], $dn->components());
+
+        $this->assertEquals('cn=Doe\2c John+uid=a\2bb', $dn->relative());
+        $this->assertEquals('cn=foo+uid=bar,dc=com', $dn->parent());
+        $this->assertEquals('cn=foo+uid=bar,dc=com', (string) DistinguishedName::build($dn)->shift());
+    }
+
     public function test_name()
     {
         $dn = new DistinguishedName(null);

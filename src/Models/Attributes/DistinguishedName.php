@@ -283,7 +283,7 @@ class DistinguishedName implements Stringable
             return false;
         }
 
-        return $this->normalize($this->parent()) === $this->normalize($parent->get());
+        return $this->comparable($this->parent()) === $this->comparable($parent->get());
     }
 
     /**
@@ -303,10 +303,9 @@ class DistinguishedName implements Stringable
             return false;
         }
 
-        return str_ends_with(
-            $this->normalize($this->parent()),
-            $this->normalize($ancestor->get())
-        );
+        $components = $this->comparable($ancestor->get());
+
+        return array_slice($this->comparable($this->parent()), -count($components)) === $components;
     }
 
     /**
@@ -318,7 +317,15 @@ class DistinguishedName implements Stringable
             return false;
         }
 
-        return $this->normalize($this->parent()) === $this->normalize($sibling->parent());
+        return $this->comparable($this->parent()) === $this->comparable($sibling->parent());
+    }
+
+    /**
+     * Get the normalized components of the distinguished name for comparison.
+     */
+    protected function comparable(?string $dn): array
+    {
+        return array_map($this->normalize(...), static::make($dn)->components());
     }
 
     /**

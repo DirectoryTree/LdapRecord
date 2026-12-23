@@ -245,4 +245,24 @@ class ModelRenameTest extends TestCase
         $this->assertEquals('cn=John Doe,ou=Users,dc=acme,dc=org', $model->getDn());
         $this->assertTrue($model->wasRecentlyRenamed);
     }
+
+    public function test_rename_sets_unescaped_name_attribute()
+    {
+        DirectoryFake::setup()
+            ->getLdapConnection()
+            ->expect(
+                LdapFake::operation('rename')
+                    ->with('cn=John Doe,dc=acme,dc=org', 'cn=Müller\2c Jörg', 'dc=acme,dc=org')
+                    ->andReturnTrue()
+            );
+
+        $model = (new Entry)->setRawAttributes([
+            'dn' => 'cn=John Doe,dc=acme,dc=org',
+        ]);
+
+        $model->rename('Müller, Jörg');
+
+        $this->assertSame(['Müller, Jörg'], $model->getAttributes()['cn']);
+        $this->assertSame(['Müller, Jörg'], $model->getOriginal()['cn']);
+    }
 }

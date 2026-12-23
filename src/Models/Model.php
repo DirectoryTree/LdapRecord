@@ -1059,9 +1059,17 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
 
         $this->dispatch(['saving', 'updating']);
 
+        $attribute = $this->normalizeAttributeKey($attribute);
+
         $this->newQuery()->add($this->dn, [$attribute => (array) $value]);
 
         $this->addAttributeValue($attribute, $value);
+
+        // The value now exists in the directory, so we must also add it to the
+        // original values. Otherwise, it would be sent again on next save.
+        $this->original[$attribute] = array_unique(
+            array_merge($this->original[$attribute] ?? [], (array) $value)
+        );
 
         $this->dispatch(['updated', 'saved']);
     }

@@ -649,13 +649,19 @@ class Builder
      */
     public function findManyBy(string $attribute, array $values = [], array|string $selects = ['*']): array
     {
-        $query = $this->select($selects);
+        $this->select($selects);
 
-        foreach ($values as $value) {
-            $query->orWhere([$attribute => $value]);
+        if (empty($values)) {
+            return $this->process([]);
         }
 
-        return $query->get();
+        $this->orFilter(function (self $query) use ($attribute, $values) {
+            foreach ($values as $value) {
+                $query->whereEquals($attribute, $value);
+            }
+        });
+
+        return $this->get();
     }
 
     /**

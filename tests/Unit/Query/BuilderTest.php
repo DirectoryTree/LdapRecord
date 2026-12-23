@@ -1673,4 +1673,20 @@ class BuilderTest extends TestCase
 
         $this->assertEquals('ou=users,base}', $b->getDn());
     }
+
+    public function test_find_many_by_returns_no_results_when_no_values_are_given()
+    {
+        $this->assertSame([], $this->newBuilder()->findManyBy('cn', []));
+    }
+
+    public function test_find_many_by_preserves_existing_filters()
+    {
+        DirectoryFake::setup()->getLdapConnection()->expect(
+            LdapFake::operation('search')->once()->with(
+                '', '(&(company=\\61)(|(cn=\\62)(cn=\\63)))'
+            )->andReturn([])
+        );
+
+        $this->assertSame([], $this->newBuilder()->whereEquals('company', 'a')->findManyBy('cn', ['b', 'c']));
+    }
 }

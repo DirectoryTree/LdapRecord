@@ -2,7 +2,9 @@
 
 namespace LdapRecord\Tests\Unit\Models\Attributes;
 
+use Carbon\CarbonImmutable;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use LdapRecord\LdapRecordException;
 use LdapRecord\Models\Attributes\Timestamp;
@@ -167,6 +169,19 @@ class TimestampTest extends TestCase
             $expectedUnixTimestamp = (int) (round($windowsIntegerTime / 10000000) - 11644473600);
 
             $this->assertEquals($expectedUnixTimestamp, $dateTime->getTimestamp());
+        }
+    }
+
+    public function test_immutable_dates_can_be_converted()
+    {
+        $date = new DateTimeImmutable('2020-10-02 02:12:40', new DateTimeZone('UTC'));
+
+        foreach ([$date, CarbonImmutable::instance($date)] as $immutable) {
+            $this->assertEquals('20201002021240Z', (new Timestamp('ldap'))->fromDateTime($immutable));
+            $this->assertEquals('20201002021240.0Z', (new Timestamp('windows'))->fromDateTime($immutable));
+            $this->assertEquals('132460783600000000', (new Timestamp('windows-int'))->fromDateTime($immutable));
+
+            $this->assertEquals($date->getTimestamp(), (new Timestamp('ldap'))->toDateTime($immutable)->getTimestamp());
         }
     }
 }

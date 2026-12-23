@@ -3,7 +3,7 @@
 namespace LdapRecord\Query\Model;
 
 use Closure;
-use DateTime;
+use DateTimeInterface;
 use Exception;
 use LdapRecord\Models\Attributes\Guid;
 use LdapRecord\Models\Collection;
@@ -827,7 +827,7 @@ class Builder
      */
     protected function prepareWhereValue(string $attribute, mixed $value = null): mixed
     {
-        if (! $value instanceof DateTime) {
+        if (! $value instanceof DateTimeInterface) {
             return $value;
         }
 

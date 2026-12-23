@@ -90,4 +90,18 @@ class ModelSerializationTest extends TestCase
         $this->assertEquals($model->getAttributes()['objectsid'], $unserializedAndUnencoded->getAttributes()['objectsid']);
         $this->assertEquals($model->getAttributes()['objectguid'], $unserializedAndUnencoded->getAttributes()['objectguid']);
     }
+
+    public function test_windows_integer_reset_values_are_preserved()
+    {
+        $model = (new User)->setRawAttributes([
+            'dn' => 'cn=John',
+            'accountexpires' => ['0'],
+            'pwdlastset' => ['0'],
+        ]);
+
+        $unserialized = unserialize(serialize(clone $model));
+
+        $this->assertSame($model->getAttributes(), $unserialized->getAttributes());
+        $this->assertEmpty($unserialized->getDirty());
+    }
 }

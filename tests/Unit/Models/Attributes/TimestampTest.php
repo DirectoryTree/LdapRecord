@@ -147,6 +147,16 @@ class TimestampTest extends TestCase
         $this->assertSame($min, $timestamp->toDateTime((string) $min));
     }
 
+    public function test_windows_int_type_does_not_convert_reset_integers()
+    {
+        $timestamp = new Timestamp('windows-int');
+
+        foreach ([0, -1, '0', '-1'] as $value) {
+            $this->assertSame($value, $timestamp->fromDateTime($value));
+            $this->assertSame($value, $timestamp->fromDateTime([$value]));
+        }
+    }
+
     public function test_windows_int_type_rounds_correctly()
     {
         $timestamp = new Timestamp('windows-int');

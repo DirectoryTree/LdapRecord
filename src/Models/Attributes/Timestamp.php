@@ -96,6 +96,12 @@ class Timestamp
      */
     protected function valueIsWindowsIntegerType(mixed $value): bool
     {
+        // Zero and negative one have a special meaning for windows integer
+        // attributes, such as "never" or "now". They aren't UNIX times.
+        if (in_array($value, [0, -1, '0', '-1'], true)) {
+            return true;
+        }
+
         return is_numeric($value) && in_array(strlen((string) $value), [18, 19]);
     }
 

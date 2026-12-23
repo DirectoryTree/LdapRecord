@@ -698,7 +698,7 @@ class Builder
         }
 
         [$value, $operator] = $this->query->prepareValueAndOperator(
-            $value, $operator, func_num_args() === 2
+            $value, $operator, func_num_args() === 2 && ! $this->operatorRequiresValue($operator)
         );
 
         return $this->where($attribute, $operator, $value, 'or');

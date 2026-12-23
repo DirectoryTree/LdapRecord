@@ -93,6 +93,31 @@ class ConnectionTest extends TestCase
         }
     }
 
+    public function test_attempt_preserves_html_entities_in_passwords()
+    {
+        $connection = $this->makeConnection();
+
+        Container::addConnection($connection);
+
+        $user = User::create([
+            'cn' => 'html-entities-'.bin2hex(random_bytes(8)),
+            'sn' => 'HTML Entities',
+            'password' => 'rock&amp;roll',
+        ]);
+
+        try {
+            $this->assertTrue($connection->auth()->attempt($user->getDn(), 'rock&amp;roll'));
+            $this->assertFalse($connection->auth()->attempt($user->getDn(), 'rock&roll'));
+
+            $user->save(['password' => 'rock&roll']);
+
+            $this->assertFalse($connection->auth()->attempt($user->getDn(), 'rock&amp;roll'));
+            $this->assertTrue($connection->auth()->attempt($user->getDn(), 'rock&roll'));
+        } finally {
+            $user->delete();
+        }
+    }
+
     public function test_changing_a_users_password_preserves_the_primary_connection_identity()
     {
         $connection = $this->makeConnection();

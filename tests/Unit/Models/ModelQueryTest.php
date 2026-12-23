@@ -285,6 +285,37 @@ class ModelQueryTest extends TestCase
         $model->addAttribute('bar', 'baz');
     }
 
+    public function test_add_attribute_does_not_send_added_values_again_on_save()
+    {
+        Container::addConnection(new Connection);
+
+        DirectoryFake::setup()->getLdapConnection()->expect([
+            LdapFake::operation('modAdd')->once()->with('dn', ['member' => ['second']])->andReturnTrue(),
+            LdapFake::operation('modifyBatch')->once()->with('dn', [[
+                'attrib' => 'member',
+                'modtype' => LDAP_MODIFY_BATCH_ADD,
+                'values' => ['third'],
+            ]])->andReturnTrue(),
+        ]);
+
+        $model = (new Entry)->setRawAttributes([
+            'dn' => 'dn',
+            'member' => ['first'],
+        ]);
+
+        $model->addAttribute('member', 'second');
+
+        $this->assertEmpty($model->getDirty());
+        $this->assertEquals(['member' => ['first', 'second']], $model->getOriginal());
+
+        $model->addAttributeValue('member', 'third');
+
+        $model->save();
+
+        $this->assertEmpty($model->getDirty());
+        $this->assertEquals(['member' => ['first', 'second', 'third']], $model->getAttributes());
+    }
+
     public function test_add_attribute_without_existing_model()
     {
         $this->expectException(ModelDoesNotExistException::class);

@@ -2,8 +2,11 @@
 
 namespace LdapRecord\Tests\Unit\Models;
 
+use Carbon\CarbonImmutable;
 use Closure;
 use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use Exception;
 use LdapRecord\Connection;
 use LdapRecord\Container;
@@ -784,6 +787,20 @@ class ModelQueryTest extends TestCase
         $this->expectExceptionMessage('Cannot convert attribute [non-existent-date]');
 
         Entry::query()->where('non-existent-date', new DateTime);
+    }
+
+    public function test_immutable_dates_in_where_clause_are_converted()
+    {
+        Container::addConnection(new Connection);
+
+        $date = new DateTimeImmutable('2020-10-02 02:12:40', new DateTimeZone('UTC'));
+
+        foreach ([$date, CarbonImmutable::instance($date)] as $immutable) {
+            $this->assertEquals(
+                '(standard>=20201002021240Z)',
+                ModelQueryDateConversionTest::query()->where('standard', '>=', $immutable)->getUnescapedQuery()
+            );
+        }
     }
 }
 

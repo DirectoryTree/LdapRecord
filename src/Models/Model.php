@@ -13,6 +13,7 @@ use LdapRecord\LdapRecordException;
 use LdapRecord\Models\Attributes\DistinguishedName;
 use LdapRecord\Models\Attributes\Guid;
 use LdapRecord\Query\Builder as BaseBuilder;
+use LdapRecord\Query\EscapedValue;
 use LdapRecord\Query\Model\Builder;
 use LdapRecord\Support\Arr;
 use RuntimeException;
@@ -1338,7 +1339,7 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
 
         $this->attributes[$modelNameAttribute]
             = $this->original[$modelNameAttribute]
-            = [reset($map[$modelNameAttribute])];
+            = [EscapedValue::unescape(reset($map[$modelNameAttribute]))];
 
         $this->dispatch('renamed');
 

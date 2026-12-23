@@ -428,12 +428,12 @@ class Builder
     public function findByGuidOrFail(string $guid, array|string $selects = ['*']): Model
     {
         if ($this->model instanceof ActiveDirectory) {
-            $guid = (new Guid($guid))->getEncodedHex();
+            return $this->whereRaw([
+                $this->model->getGuidKey() => (new Guid($guid))->getEncodedHex(),
+            ])->firstOrFail($selects);
         }
 
-        return $this->whereRaw([
-            $this->model->getGuidKey() => $guid,
-        ])->firstOrFail($selects);
+        return $this->findByOrFail($this->model->getGuidKey(), $guid, $selects);
     }
 
     /**

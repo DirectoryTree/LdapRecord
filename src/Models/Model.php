@@ -12,6 +12,7 @@ use LdapRecord\EscapesValues;
 use LdapRecord\LdapRecordException;
 use LdapRecord\Models\Attributes\DistinguishedName;
 use LdapRecord\Models\Attributes\Guid;
+use LdapRecord\Models\Casts\SerializesAttributes;
 use LdapRecord\Query\Builder as BaseBuilder;
 use LdapRecord\Query\EscapedValue;
 use LdapRecord\Query\Model\Builder;
@@ -104,6 +105,8 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
     public function __construct(#[SensitiveParameter] array $attributes = [])
     {
         $this->bootIfNotBooted();
+
+        $this->initializeCasts();
 
         $this->fill($attributes);
     }
@@ -526,6 +529,7 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
      */
     protected function convertAttributesForJson(array $attributes = []): array
     {
+        $raw = $attributes;
         // If the model has a GUID set, we need to convert it to its
         // string format, due to it being in binary. Otherwise,
         // we will receive a JSON serialization exception.
@@ -533,6 +537,17 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
             $attributes[$this->guidKey] = [$this->getConvertedGuid(
                 Arr::first($attributes[$this->guidKey])
             )];
+        }
+
+        foreach (array_intersect_key($this->getCasts(), $attributes) as $key => $type) {
+            if ($this->hasGetMutator($key) || ! $cast = $this->resolveClassCast($key)) {
+                continue;
+            }
+
+            $value = $cast->get($this, $key, $raw[$key], $raw);
+            $attributes[$key] = $cast instanceof SerializesAttributes
+                ? $cast->serialize($this, $key, $value, $raw)
+                : $value;
         }
 
         return $attributes;
@@ -550,6 +565,20 @@ abstract class Model implements Arrayable, ArrayAccess, JsonSerializable, String
             $attributes[$this->guidKey] = [$this->getBinaryGuid(
                 Arr::first($attributes[$this->guidKey])
             )];
+        }
+
+        $serialized = $attributes;
+
+        foreach (array_intersect_key($this->getCasts(), $serialized) as $key => $type) {
+            if ($this->hasGetMutator($key) || ! $cast = $this->resolveClassCast($key)) {
+                continue;
+            }
+
+            if ($cast instanceof SerializesAttributes) {
+                $attributes[$key] = Arr::wrap($cast->deserialize($this, $key, $serialized[$key], $serialized));
+            } else {
+                $attributes = array_replace($attributes, $this->classCastValues($cast, $key, $serialized[$key], $serialized));
+            }
         }
 
         return $attributes;

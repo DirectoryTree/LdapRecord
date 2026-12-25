@@ -3,6 +3,8 @@
 namespace LdapRecord\Tests\Unit\Models;
 
 use DateTime;
+use LdapRecord\Models\Casts\CastsAttributes;
+use LdapRecord\Models\Casts\SerializesAttributes;
 use LdapRecord\Models\Model;
 use LdapRecord\Query\Collection;
 use LdapRecord\Tests\TestCase;
@@ -10,6 +12,58 @@ use RuntimeException;
 
 class ModelAttributeCastTest extends TestCase
 {
+    public function test_method_casts_extend_and_override_property_casts()
+    {
+        $model = new class extends ModelCastStub
+        {
+            /** {@inheritdoc} */
+            protected function casts(): array
+            {
+                return ['INTATTRIBUTE' => 'string', 'sequence' => SequenceCastStub::class];
+            }
+        };
+
+        $model->fill(['intAttribute' => '12', 'integerAttribute' => '13', 'sequence' => 14]);
+
+        $this->assertSame('12', $model->intAttribute);
+        $this->assertSame(13, $model->integerAttribute);
+        $this->assertSame(['n:14'], $model->getRawAttribute('sequence'));
+    }
+
+    public function test_class_casts_can_customize_the_serialized_value()
+    {
+        $model = new class extends Model
+        {
+            protected array $casts = ['sequence' => SerializableSequenceCastStub::class];
+        };
+
+        $model->setRawAttributes(['sequence' => ['n:2']]);
+        $model->sequence = 3;
+
+        $this->assertSame(['sequence' => ['number' => 3]], $model->toArray());
+        $this->assertSame(['sequence' => ['n:3']], $model->arrayToAttributes($model->toArray()));
+        $this->assertSame(['sequence' => ['n:2']], $model->arrayToOriginal($model->originalToArray()));
+    }
+
+    public function test_class_casts_read_write_serialize_and_restore_both_snapshots()
+    {
+        $model = (new ModelWithClassCastStub)->setRawAttributes(['sequence' => ['n:2']]);
+
+        $this->assertSame(2, $model->sequence);
+        $model->sequence = 3;
+        $this->assertSame(['n:3'], $model->getRawAttribute('sequence'));
+        $this->assertSame(3, $model->toArray()['sequence']);
+        $this->assertSame(2, $model->originalToArray()['sequence']);
+        $this->assertSame(1, $model->castInitializations);
+
+        $restored = unserialize(serialize($model));
+
+        $this->assertSame(['n:2'], $restored->getRawOriginal('sequence'));
+        $this->assertSame(['n:3'], $restored->getRawAttribute('sequence'));
+        $this->assertSame(3, $restored->sequence);
+        $this->assertTrue($restored->isDirty('sequence'));
+    }
+
     public function test_boolean_attributes_are_casted()
     {
         $model = (new ModelCastStub)->setRawAttributes(['boolAttribute' => ['TRUE']]);
@@ -55,6 +109,21 @@ class ModelAttributeCastTest extends TestCase
 
         $model = (new ModelCastStub);
         $this->assertNull($model->boolAttribute);
+    }
+
+    public function test_method_casts_can_depend_on_restored_model_properties()
+    {
+        $model = new ModelWithInstanceCastStub(SerializableSequenceCastStub::class);
+        $model->setRawAttributes(['sequence' => ['n:2']]);
+        $model->sequence = 3;
+
+        $restored = unserialize(serialize($model));
+
+        $this->assertFalse(isset($restored->label));
+        $this->assertSame(['n:2'], $restored->getRawOriginal('sequence'));
+        $this->assertSame(['n:3'], $restored->getRawAttribute('sequence'));
+        $this->assertSame(3, $restored->sequence);
+        $this->assertTrue($restored->isDirty('sequence'));
     }
 
     public function test_float_attributes_are_casted()
@@ -245,6 +314,71 @@ class ModelCastStub extends Model
         'windowsDateTime' => 'datetime:windows',
         'windowsIntDateTime' => 'datetime:windows-int',
     ];
+}
+
+class ModelWithClassCastStub extends Model
+{
+    /** The number of times the model resolved its cast declarations. */
+    public int $castInitializations = 0;
+
+    /** {@inheritdoc} */
+    protected function casts(): array
+    {
+        $this->castInitializations++;
+
+        return ['sequence' => SequenceCastStub::class];
+    }
+}
+
+class ModelWithInstanceCastStub extends Model
+{
+    /** An optional property omitted from serialization until initialized. */
+    public string $label;
+
+    /**
+     * Create a model whose cast depends on instance configuration.
+     */
+    public function __construct(
+        protected readonly string $sequenceCast,
+    ) {
+        parent::__construct();
+    }
+
+    /** {@inheritdoc} */
+    protected function casts(): array
+    {
+        return ['sequence' => $this->sequenceCast];
+    }
+}
+
+class SequenceCastStub implements CastsAttributes
+{
+    /** {@inheritdoc} */
+    public function get(Model $model, string $key, mixed $value, array $attributes): ?int
+    {
+        return isset($value[0]) ? (int) substr($value[0], 2) : null;
+    }
+
+    /** {@inheritdoc} */
+    public function set(Model $model, string $key, mixed $value, array $attributes): string
+    {
+        return 'n:'.$value;
+    }
+}
+
+class SerializableSequenceCastStub extends SequenceCastStub implements SerializesAttributes
+{
+    /** {@inheritdoc} */
+    public function serialize(Model $model, string $key, mixed $value, array $attributes): array
+    {
+        return ['number' => $value];
+    }
+
+    /** {@inheritdoc} */
+    public function deserialize(Model $model, string $key, mixed $value, array $attributes): string
+    {
+        return 'n:'.$value['number'];
+    }
 }
 
 class ModelDateCastWithNoFormatStub extends Model
